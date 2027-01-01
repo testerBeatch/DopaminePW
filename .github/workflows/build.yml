@@ -26,9 +26,8 @@ jobs:
       - name: Set up Theos
         run: |
           set -euo pipefail
-          export THEOS="$HOME/theos"
-          # ДОПИШИ ХВОСТ после github.com -> /theos/theos.git
-          git clone --recursive https://github.com "$THEOS"
+          export THEOS="$HOME/theos
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           mkdir -p "$THEOS/sdks"
           ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS.sdk"
@@ -43,14 +42,12 @@ jobs:
           export CPATH="$OPENSSL_PREFIX/include"
           export LIBRARY_PATH="$OPENSSL_PREFIX/lib"
 
-          # ДОПИШИ ХВОСТ после github.com -> /CRKatri/trustcache.git
-          git clone --depth 1 https://github.com "$RUNNER_TEMP/trustcache"
+          git clone --depth 1 https://github.com/CRKatri/trustcache.git "$RUNNER_TEMP/trustcache"
           make -C "$RUNNER_TEMP/trustcache" OPENSSL=1 CC=clang
           mkdir -p "$HOME/.local/bin"
           cp "$RUNNER_TEMP/trustcache/trustcache" "$HOME/.local/bin/trustcache"
 
-          # ДОПИШИ ХВОСТ после github.com -> /ProcursusTeam/ldid.git
-          git clone --depth 1 https://github.com "$RUNNER_TEMP/ldid"
+          git clone --depth 1 https://github.com/ProcursusTeam/ldid.git "$RUNNER_TEMP/ldid"
           make -C "$RUNNER_TEMP/ldid" CXX=c++ VERSION=2.1.5-procursus8 \
             LIBCRYPTO_INCLUDES="-I$OPENSSL_PREFIX/include" \
             LIBCRYPTO_LIBS="-L$OPENSSL_PREFIX/lib -lcrypto" \
