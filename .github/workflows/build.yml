@@ -1,4 +1,4 @@
-name: Build BaseBin for iOS 27.2
+name: Build Full Dopamine IPA (iOS 27.2)
 
 on:
   push:
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-basebin:
+  build-ipa:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -27,7 +27,8 @@ jobs:
         run: |
           set -euo pipefail
           export THEOS="$HOME/theos"
-          git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          # ДОПИШИ ХВОСТ после github.com -> /theos/theos.git
+          git clone --recursive https://github.com "$THEOS"
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           mkdir -p "$THEOS/sdks"
           ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS.sdk"
@@ -42,12 +43,14 @@ jobs:
           export CPATH="$OPENSSL_PREFIX/include"
           export LIBRARY_PATH="$OPENSSL_PREFIX/lib"
 
-          git clone --depth 1 https://github.com/CRKatri/trustcache.git "$RUNNER_TEMP/trustcache"
+          # ДОПИШИ ХВОСТ после github.com -> /CRKatri/trustcache.git
+          git clone --depth 1 https://github.com "$RUNNER_TEMP/trustcache"
           make -C "$RUNNER_TEMP/trustcache" OPENSSL=1 CC=clang
           mkdir -p "$HOME/.local/bin"
           cp "$RUNNER_TEMP/trustcache/trustcache" "$HOME/.local/bin/trustcache"
 
-          git clone --depth 1 https://github.com/ProcursusTeam/ldid.git "$RUNNER_TEMP/ldid"
+          # ДОПИШИ ХВОСТ после github.com -> /ProcursusTeam/ldid.git
+          git clone --depth 1 https://github.com "$RUNNER_TEMP/ldid"
           make -C "$RUNNER_TEMP/ldid" CXX=c++ VERSION=2.1.5-procursus8 \
             LIBCRYPTO_INCLUDES="-I$OPENSSL_PREFIX/include" \
             LIBCRYPTO_LIBS="-L$OPENSSL_PREFIX/lib -lcrypto" \
@@ -56,16 +59,25 @@ jobs:
           cp "$RUNNER_TEMP/ldid/ldid" "$HOME/.local/bin/ldid"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Build BaseBin (with updated XPF)
+      - name: Download Procursus bootstraps
+        run: |
+          set -euo pipefail
+          cd Application/Dopamine/Resources
+          chmod +x download_bootstraps.sh
+          ./download_bootstraps.sh
+
+      - name: Build Full Dopamine IPA
         run: |
           set -euo pipefail
           export THEOS BUILD_STANDALONE=0 NIGHTLY=0
           make -C BaseBin
-          ls -la BaseBin/basebin.tar
+          make -C Packages
+          make -C Application
+          ls -la Application/Dopamine.ipa
 
-      - name: Upload BaseBin Artifact
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: BaseBin-27.2
-          path: BaseBin/basebin.tar
+          name: DopaminePW-27.2-fixed
+          path: Application/Dopamine.ipa
           if-no-files-found: error
