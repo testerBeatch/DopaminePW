@@ -1,0 +1,71 @@
+name: Build BaseBin for iOS 27.2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-basebin:
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install deps
+        run: |
+          set -euo pipefail
+          brew install dpkg zstd make libarchive openssl libplist
+          echo "PATH=$(brew --prefix make)/libexec/gnubin:$PATH" >> "$GITHUB_ENV"
+
+      - name: Set up Theos
+        run: |
+          set -euo pipefail
+          export THEOS="$HOME/theos"
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          mkdir -p "$THEOS/sdks"
+          ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS.sdk"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          echo "$THEOS/bin" >> "$GITHUB_PATH"
+
+      - name: Build trustcache and ldid
+        run: |
+          set -euo pipefail
+          OPENSSL_PREFIX="$(brew --prefix openssl)"
+          LIBPLIST_PREFIX="$(brew --prefix libplist)"
+          export CPATH="$OPENSSL_PREFIX/include"
+          export LIBRARY_PATH="$OPENSSL_PREFIX/lib"
+
+          git clone --depth 1 https://github.com/CRKatri/trustcache.git "$RUNNER_TEMP/trustcache"
+          make -C "$RUNNER_TEMP/trustcache" OPENSSL=1 CC=clang
+          mkdir -p "$HOME/.local/bin"
+          cp "$RUNNER_TEMP/trustcache/trustcache" "$HOME/.local/bin/trustcache"
+
+          git clone --depth 1 https://github.com/ProcursusTeam/ldid.git "$RUNNER_TEMP/ldid"
+          make -C "$RUNNER_TEMP/ldid" CXX=c++ VERSION=2.1.5-procursus8 \
+            LIBCRYPTO_INCLUDES="-I$OPENSSL_PREFIX/include" \
+            LIBCRYPTO_LIBS="-L$OPENSSL_PREFIX/lib -lcrypto" \
+            LIBPLIST_INCLUDES="-I$LIBPLIST_PREFIX/include" \
+            LIBPLIST_LIBS="-L$LIBPLIST_PREFIX/lib -lplist-2.0"
+          cp "$RUNNER_TEMP/ldid/ldid" "$HOME/.local/bin/ldid"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build BaseBin (with updated XPF)
+        run: |
+          set -euo pipefail
+          export THEOS BUILD_STANDALONE=0 NIGHTLY=0
+          make -C BaseBin
+          ls -la BaseBin/basebin.tar
+
+      - name: Upload BaseBin Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BaseBin-27.2
+          path: BaseBin/basebin.tar
+          if-no-files-found: error
